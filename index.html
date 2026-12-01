@@ -1,0 +1,630 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>جزيئات بالواقع المعزز</title>
+<style>
+:root { --bg: #0b0d12; --panel: #12161e; --line: #262d3a; --fg: #e8ebf1; --mute: #8d97aa; --blue: #58c4dd; --yellow: #f7d96f; }
+:root[data-theme="light"] { --bg: #f5f6fa; --panel: #fff; --line: #d8deea; --fg: #1a2030; --mute: #5c6679; --blue: #1b88ad; --yellow: #b07d00; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: 'Noto Kufi Arabic', 'Segoe UI', Tahoma, sans-serif; }
+.app { max-width: 1100px; margin: 0 auto; padding: 10px max(12px, env(safe-area-inset-right)) 20px max(12px, env(safe-area-inset-left)); }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ttl { font-weight: 800; font-size: 18px; } .ttl span { color: var(--yellow); font-weight: 500; font-size: 13px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+button { font: 700 14px inherit; font-family: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+button.on { border-color: var(--blue); color: var(--blue); }
+button.big { font-size: 18px; padding: 12px 26px; background: var(--blue); color: #0b0d12; border: 0; }
+.chk { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; color: var(--mute); } .chk input { accent-color: var(--blue); }
+.stagew { position: relative; display: flex; justify-content: center; background: #000; border-radius: 16px; overflow: hidden; min-height: 300px; }
+#view { display: block; touch-action: manipulation; }
+.start { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 12px; padding: 20px; background: radial-gradient(circle at 50% 40%, #1b2638, #0b0d12); color: #e8ebf1; }
+.start h1 { margin: 0; font-size: 22px; } .start p { margin: 0; color: #b9c2d3; max-width: 520px; line-height: 1.8; } .start b { color: #f7d96f; }
+.alt { font-size: 13px; color: #8d97aa; } .alt input { display: block; margin: 6px auto 0; color: #8d97aa; }
+.err { color: #fca5a5; }
+[hidden] { display: none !important; }
+.hint { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); color: #fff; padding: 4px 14px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.list { display: grid; gap: 6px; margin-top: 10px; }
+.it { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+.it .f { font: 700 20px 'Times New Roman', serif; direction: ltr; unicode-bidi: isolate; color: var(--yellow); }
+.it .m { direction: ltr; unicode-bidi: isolate; font-family: 'Times New Roman', serif; }
+</style></head><body>
+<div class="app">
+  <header class="top">
+    <div class="ttl">جزيئات بالواقع المعزز <span>— الأستاذ حني عبد الرحمان</span></div>
+    <div class="row">
+      <button id="mRep" class="on">شكل التنافر</button><button id="mMol">هندسة الجزيء</button>
+      <label class="chk"><input type="checkbox" id="oAng" checked> الزاوية</label>
+      <label class="chk"><input type="checkbox" id="oSpin"> دوران</label><label class="chk">الحجم <input type="range" id="oSize" min="1" max="3" step=".1" value="1.6"></label>
+    </div>
+  </header>
+  <div class="stagew">
+    <canvas id="view" aria-label="الكاميرا و الجزيئات"></canvas>
+    <div class="start" id="start">
+      <h1>وجّه الكاميرا نحو البطاقات</h1>
+      <p>يظهر الجزيء فوق <b>بطاقة الجزيء</b>. و عند تعشيق <b>القطع المركّبة</b> يتكوّن الجزيء عندما تمتلئ كل الخانات، و تظهر الخانات الفارغة بدائرة حمراء.</p>
+      <button id="bCam" class="big">📷 تشغيل الكاميرا</button>
+      <label class="alt">أو جرّب بصورة للبطاقات <input type="file" id="fImg" accept="image/*"></label>
+      <p class="err" id="err" hidden></p>
+    </div>
+    <div class="hint" id="hint" hidden>—</div>
+  </div>
+  <div class="list" id="list"></div>
+  <p style="text-align:center;font:14px 'Noto Kufi Arabic',Tahoma,sans-serif;color:#9aa3b2;margin:14px 0">للطباعة : <a href="bricks.html" style="color:#58c4dd">القطع المركّبة</a> · <a href="cards.html" style="color:#58c4dd">بطاقات الجزيئات</a></p>
+  <video id="vid" playsinline muted hidden></video>
+</div>
+<script>
+/* ===== shared : chemistry, VSEPR repulsion, Lewis drawing, markers ===== */
+const SUBS = '₀₁₂₃₄₅₆₇₈₉', sub = (n) => String(n).split('').map(d => SUBS[+d]).join('');
+const EL = {
+  H: { v: 1, col: '#f4f4f4', r: .32, ink: '#333', n: 'الهيدروجين', Z: 1 }, C: { v: 4, col: '#4a4a4a', r: .62, ink: '#fff', n: 'الكربون', Z: 6 },
+  N: { v: 5, col: '#3d6fe0', r: .6, ink: '#fff', n: 'الآزوت', Z: 7 }, O: { v: 6, col: '#e0403b', r: .58, ink: '#fff', n: 'الأكسجين', Z: 8 },
+  F: { v: 7, col: '#8fd16b', r: .52, ink: '#1d3a12', n: 'الفلور', Z: 9 }, Si: { v: 4, col: '#c9a36b', r: .8, ink: '#2b1d08', n: 'السيليسيوم', Z: 14 },
+  P: { v: 5, col: '#f08a24', r: .78, ink: '#2b1500', n: 'الفوسفور', Z: 15 }, S: { v: 6, col: '#e8d23a', r: .76, ink: '#3a3000', n: 'الكبريت', Z: 16 },
+  Cl: { v: 7, col: '#3fb54a', r: .74, ink: '#fff', n: 'الكلور', Z: 17 },
+};
+const L = (el, bo = 1, s = []) => ({ el, bo, sub: s }), H = () => L('H');
+const MOLS = [
+  { id: 'CO2', f: 'CO₂', n: 'ثنائي أكسيد الكربون', c: 'C', lig: [L('O', 2), L('O', 2)] },
+  { id: 'HCN', f: 'HCN', n: 'سيانيد الهيدروجين', c: 'C', lig: [H(), L('N', 3)] },
+  { id: 'C2H2', f: 'C₂H₂', n: 'الأستيلين', c: 'C', lig: [H(), L('C', 3, [H()])] },
+  { id: 'N2', f: 'N₂', n: 'ثنائي الآزوت', c: 'N', lig: [L('N', 3)] },
+  { id: 'H2CO', f: 'H₂CO', n: 'الميثانال', c: 'C', lig: [H(), H(), L('O', 2)] },
+  { id: 'C2H4', f: 'C₂H₄', n: 'الإيثيلين', c: 'C', lig: [H(), H(), L('C', 2, [H(), H()])] },
+  { id: 'NOCl', f: 'NOCl', n: 'كلوريد النتروزيل', c: 'N', lig: [L('O', 2), L('Cl')] },
+  { id: 'FNO', f: 'FNO', n: 'فلوريد النتروزيل', c: 'N', lig: [L('O', 2), L('F')] },
+  { id: 'O2', f: 'O₂', n: 'ثنائي الأكسجين', c: 'O', lig: [L('O', 2)] },
+  { id: 'CH4', f: 'CH₄', n: 'الميثان', c: 'C', lig: [H(), H(), H(), H()] },
+  { id: 'CCl4', f: 'CCl₄', n: 'رباعي كلور الكربون', c: 'C', lig: [L('Cl'), L('Cl'), L('Cl'), L('Cl')] },
+  { id: 'NH4', f: 'NH₄⁺', n: 'شاردة الأمونيوم', c: 'N', q: 1, lig: [H(), H(), H(), H()] },
+  { id: 'NH3', f: 'NH₃', n: 'النشادر', c: 'N', lig: [H(), H(), H()] },
+  { id: 'PCl3', f: 'PCl₃', n: 'ثلاثي كلور الفوسفور', c: 'P', lig: [L('Cl'), L('Cl'), L('Cl')] },
+  { id: 'H3O', f: 'H₃O⁺', n: 'شاردة الهيدرونيوم', c: 'O', q: 1, lig: [H(), H(), H()] },
+  { id: 'H2O', f: 'H₂O', n: 'الماء', c: 'O', lig: [H(), H()] },
+  { id: 'H2S', f: 'H₂S', n: 'كبريتيد الهيدروجين', c: 'S', lig: [H(), H()] },
+  { id: 'H2O2', f: 'H₂O₂', n: 'الماء الأكسجيني', c: 'O', lig: [H(), L('O', 1, [H()])] },
+  { id: 'HCl', f: 'HCl', n: 'كلور الهيدروجين', c: 'Cl', lig: [H()] },
+  { id: 'HF', f: 'HF', n: 'فلور الهيدروجين', c: 'F', lig: [H()] },
+  { id: 'Cl2', f: 'Cl₂', n: 'ثنائي الكلور', c: 'Cl', lig: [L('Cl')] },
+  { id: 'OH', f: 'OH⁻', n: 'شاردة الهيدروكسيد', c: 'O', q: -1, lig: [H()] },
+];
+const ATOMS = ['H', 'H', 'H', 'H', 'C', 'N', 'N', 'O', 'O', 'F', 'Cl', 'Cl', 'Cl', 'Cl', 'S', 'P'];
+/* puzzle bricks : one bonding edge, width = number of bonds ; ids 40.. */
+const BRICK_SET = [['C',0],['C',0],['N',1],['N',0],['N',0],['P',0],['O',1],['O',0],['O',0],['S',0],['H',0],['H',0],['H',0],['H',0],['H',0],['H',0],['Cl',0],['Cl',0],['Cl',0],['Cl',0],['F',0],['O',-1],['H',0],['O',0]];
+const BRICKS = BRICK_SET.map(([el, q], i) => { const vq = EL[el].v - q, b = el === 'H' ? 1 : 8 - vq; return { id: 40 + i, el, q, b, E: el === 'H' ? 0 : (vq - b) / 2 }; });
+/* card id -> what it carries : 0..21 molecules, 22..37 atoms */
+const CARDS = MOLS.map(m => ({ kind: 'mol', mol: m })).concat(ATOMS.map((e, i) => ({ kind: 'atom', el: e, k: i })));
+const REP = { 2: ['خطي', '180°'], 3: ['مثلثي', '120°'], 4: ['رباعي الوجوه', '109.5°'] };
+const GEO = { '2,0': 'خطي', '1,1': 'خطي', '3,0': 'مثلثي مستو', '2,1': 'مرفقي', '1,2': 'خطي', '4,0': 'رباعي الوجوه', '3,1': 'هرم مثلثي', '2,2': 'مرفقي', '1,3': 'خطي' };
+function analyse(mol) {
+  const q = mol.q || 0, v = EL[mol.c].v - q, sb = mol.lig.reduce((a, l) => a + l.bo, 0), m = (v - sb) / 2, n = mol.lig.length;
+  const ligs = mol.lig.map(l => { const vl = EL[l.el].v, s2 = l.bo + l.sub.reduce((a, x) => a + x.bo, 0); return { mL: (vl - s2) / 2, e: l.el === 'H' ? 2 : vl + s2 }; });
+  const ok = Number.isInteger(m) && m >= 0 && v + sb === 8;
+  return { n, m, ok, e: v + sb, ligs, type: 'AX' + (n > 1 ? sub(n) : '') + (m ? 'E' + (m > 1 ? sub(m) : '') : ''), rep: REP[n + m], geo: GEO[n + ',' + m] };
+}
+/* ---- vector helpers ---- */
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const nrm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const sc = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+function randUnit() { const u = [Math.random() - .5, Math.random() - .5, Math.random() - .5]; return nrm(u); }
+/* ---- VSEPR as physics : domains repel (lone pair "fatter" : σ) ---- */
+const SIGMA = 1.22;
+function newState(mol, extraSingles) {   // mol : {c, lig, q} ; extraSingles : unpaired electrons (lone atom)
+  const A = analyse(mol), dom = [];
+  mol.lig.forEach((l, i) => dom.push({ t: 'B', u: randUnit(), lig: i }));
+  const m = extraSingles !== undefined ? Math.floor((EL[mol.c].v - extraSingles) / 2) : A.m;
+  for (let i = 0; i < m; i++) dom.push({ t: 'L', u: randUnit() });
+  for (let i = 0; i < (extraSingles || 0); i++) dom.push({ t: 'S', u: randUnit() });
+  return { mol, A, dom, settled: false, it: 0 };
+}
+function relax(st, iters) {
+  const D = st.dom, n = D.length; if (n < 2) { st.settled = true; return; }
+  let mx = 0;
+  for (let it = 0; it < iters; it++) {
+    const F = D.map(() => [0, 0, 0]);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) {
+      const a = D[i].u, b = D[j].u, d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], r = Math.hypot(d[0], d[1], d[2]) + 1e-9;
+      const k = (D[i].t === 'L' ? SIGMA : 1) * (D[j].t === 'L' ? SIGMA : 1) / (r * r * r);
+      F[i][0] += k * d[0]; F[i][1] += k * d[1]; F[i][2] += k * d[2];
+    }
+    mx = 0;
+    for (let i = 0; i < n; i++) { const u = D[i].u, dt = F[i][0] * u[0] + F[i][1] * u[1] + F[i][2] * u[2];
+      const s = [F[i][0] - dt * u[0], F[i][1] - dt * u[1], F[i][2] - dt * u[2]]; mx = Math.max(mx, Math.hypot(s[0], s[1], s[2]));
+      for (let q = 0; q < 3; q++) u[q] += .012 * s[q]; const l = Math.hypot(u[0], u[1], u[2]); for (let q = 0; q < 3; q++) u[q] /= l; }
+    st.it++;
+  }
+  if (mx < 2e-4 && st.it > 200) st.settled = true;
+}
+function bondAngle(st) { const B = st.dom.filter(d => d.t === 'B'); if (B.length < 2) return null; return Math.acos(Math.max(-1, Math.min(1, dot3(B[0].u, B[1].u)))) * 180 / Math.PI; }
+const BL = (a, b) => (EL[a].r + EL[b].r) * 1.45;
+function model(st) {   // atoms / bonds / lobes / singles in molecule coordinates (central atom at origin)
+  const M = st.mol, atoms = [{ el: M.c, p: [0, 0, 0], central: true }], bonds = [], lobes = [], singles = [];
+  const B = st.dom.filter(d => d.t === 'B');
+  let pn = B.length >= 2 ? nrm(cross(B[0].u, B[1].u)) : [0, 0, 1]; if (!isFinite(pn[0]) || Math.hypot(...pn) < .5) pn = [0, 0, 1];
+  st.dom.forEach(d => {
+    if (d.t === 'L') { lobes.push({ u: d.u }); return; }
+    if (d.t === 'S') { singles.push({ u: d.u }); return; }
+    const l = M.lig[d.lig], lp = sc(d.u, BL(M.c, l.el)), li = atoms.length; atoms.push({ el: l.el, p: lp, lig: d.lig }); bonds.push({ a: 0, b: li, bo: l.bo });
+    if (l.sub.length) { const back = sc(d.u, -1), mL = (EL[l.el].v - l.bo - l.sub.reduce((q, x) => q + x.bo, 0)) / 2, Dn = 1 + l.sub.length + mL;
+      let p = nrm(cross(pn, d.u)); if (!isFinite(p[0])) p = nrm(cross([0, 1, 0], d.u));
+      const dirs = Dn === 2 ? [d.u] : Dn === 3 ? [add(sc(back, -.5), p, .866), add(sc(back, -.5), p, -.866)] : [add(sc(back, Math.cos(1.911)), p, Math.sin(1.911))];
+      l.sub.forEach((s, k) => { atoms.push({ el: s.el, p: add(lp, nrm(dirs[k]), BL(l.el, s.el)) }); bonds.push({ a: li, b: atoms.length - 1, bo: s.bo }); }); }
+  });
+  return { atoms, bonds, lobes, singles };
+}
+/* ---- Lewis drawings (Algerian convention : bar = pair, dot = single electron) ---- */
+function lewisSVG(mol, U = 46, ink = '#111') {
+  const A = analyse(mol), n = A.n, m = A.m;
+  const dirs = n === 1 ? [[1, 0]] : n === 2 ? (m === 2 ? [[1, 0], [0, 1]] : [[-1, 0], [1, 0]]) : n === 3 ? [[-1, 0], [1, 0], [0, 1]] : [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const at = [{ el: mol.c, x: 0, y: 0, lp: m, nb: [] }], bd = [];
+  mol.lig.forEach((l, i) => { const d = dirs[i], p = { el: l.el, x: d[0], y: d[1], lp: A.ligs[i].mL, nb: [] }; at.push(p); const li = at.length - 1;
+    bd.push([0, li, l.bo]); at[0].nb.push(d); p.nb.push([-d[0], -d[1]]); const px = [-d[1], d[0]];
+    l.sub.forEach((s, k) => { const off = l.sub.length === 1 ? [d[0], d[1]] : [d[0] * .75 + px[0] * (k ? -.75 : .75), d[1] * .75 + px[1] * (k ? -.75 : .75)];
+      at.push({ el: s.el, x: p.x + off[0], y: p.y + off[1], lp: 0, nb: [[-off[0], -off[1]]] }); p.nb.push(off); bd.push([li, at.length - 1, s.bo]); }); });
+  const xs = at.map(a => a.x), ys = at.map(a => a.y), x0 = Math.min(...xs) - .8, x1 = Math.max(...xs) + .8, y0 = Math.min(...ys) - .8, y1 = Math.max(...ys) + .8;
+  const X = (x) => (x - x0) * U, Y = (y) => (y - y0) * U; let o = ''; const red = '#d0102c', k = U / 46;
+  bd.forEach(([a, b, bo]) => { const A1 = at[a], B1 = at[b], dx = B1.x - A1.x, dy = B1.y - A1.y, l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l, sh = 14 / 46;
+    (bo === 1 ? [0] : bo === 2 ? [-3.2, 3.2] : [-5.5, 0, 5.5]).forEach(of => { of *= k; o += '<line x1="' + (X(A1.x + ux * sh) - uy * of) + '" y1="' + (Y(A1.y + uy * sh) + ux * of) + '" x2="' + (X(B1.x - ux * sh) - uy * of) + '" y2="' + (Y(B1.y - uy * sh) + ux * of) + '" stroke="' + ink + '" stroke-width="' + 2.2 * k + '"/>'; }); });
+  const slots = [[0, -1], [0, 1], [-1, 0], [1, 0], [-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]];
+  at.forEach(a => { o += '<text x="' + X(a.x) + '" y="' + (Y(a.y) + 8 * k) + '" text-anchor="middle" font-size="' + 23 * k + '" font-weight="700" fill="' + ink + '" font-family="Times New Roman, serif">' + a.el + '</text>';
+    const free = slots.filter(sl => a.nb.every(nb => (sl[0] * nb[0] + sl[1] * nb[1]) / Math.hypot(nb[0], nb[1]) < .7));
+    for (let i = 0; i < a.lp && i < free.length; i++) { const [sx, sy] = free[i], f = sx && sy ? 1.1 : 1, cx = X(a.x) + sx * 15 * k * f, cy = Y(a.y) + sy * 15 * k * f, l2 = 8 * k;
+      o += '<line x1="' + (cx + sy * l2) + '" y1="' + (cy - sx * l2) + '" x2="' + (cx - sy * l2) + '" y2="' + (cy + sx * l2) + '" stroke="' + red + '" stroke-width="' + 2.6 * k + '" stroke-linecap="round"/>'; } });
+  let W = (x1 - x0) * U, Hh = (y1 - y0) * U;
+  if (mol.q) { o = '<path d="M' + 8 * k + ' 6 H2 V' + (Hh - 6) + ' H' + 8 * k + ' M' + (W - 8 * k) + ' 6 H' + (W - 2) + ' V' + (Hh - 6) + ' H' + (W - 8 * k) + '" fill="none" stroke="' + ink + '" stroke-width="2"/>' + o + '<text x="' + (W + 4) + '" y="' + 16 * k + '" font-size="' + 18 * k + '" fill="' + ink + '" font-family="Times New Roman, serif">' + (mol.q > 0 ? '+' : '−') + '</text>'; W += 14 * k; }
+  return { svg: o, W, H: Hh };
+}
+function lewisAtomSVG(el, U = 60, ink = '#111') {   // bars (pairs) on the left / top / bottom, dots (single electrons) on the rest
+  const v = EL[el].v, pairs = Math.max(0, v - 4), singles = v - 2 * pairs, red = '#d0102c';
+  const pSlots = [[-1, 0], [0, -1], [0, 1]], all = [[1, 0], [0, -1], [0, 1], [-1, 0]];
+  const used = pSlots.slice(0, pairs), sSlots = all.filter(s => !used.some(u => u[0] === s[0] && u[1] === s[1])).slice(0, singles);
+  const c = U, o = ['<text x="' + c + '" y="' + (c + 12) + '" text-anchor="middle" font-size="36" font-weight="700" fill="' + ink + '" font-family="Times New Roman, serif">' + el + '</text>'];
+  const R = el.length > 1 ? 30 : 24;
+  used.forEach(([x, y]) => { const cx = c + x * R, cy = c + y * R; o.push('<line x1="' + (cx + y * 11) + '" y1="' + (cy - x * 11) + '" x2="' + (cx - y * 11) + '" y2="' + (cy + x * 11) + '" stroke="' + red + '" stroke-width="3.5" stroke-linecap="round"/>'); });
+  sSlots.forEach(([x, y]) => o.push('<circle cx="' + (c + x * R) + '" cy="' + (c + y * R) + '" r="4.2" fill="' + red + '"/>'));
+  return '<svg viewBox="0 0 ' + 2 * c + ' ' + 2 * c + '" width="' + 2 * c + '" height="' + 2 * c + '" style="direction:ltr">' + o.join('') + '</svg>';
+}
+/* ---- fiducial markers : 7x7 cells, black border, 5x5 data bits (Hamming distance ≥ 7 under rotation) ---- */
+const CODES = [15179338,  29049490,  18782844,  31011361,  15160976,  19709364,  6372054,  6196172,  26974418,  14985179,  3042398,  18075554,  21288702,  1405270,  19979533,  13292922,  24793902,  20654856,  503341,  17729533,  2119463,  29513303,  1009404,  26108985,  15567057,  10948588,  15345444,  13649229,  9698571,  2356309,  28406632,  9761081,  12969242,  566750,  30543657,  12598454,  13335349,  18999920,  25435618,  3959143,  31033328,  31829928,  9727988,  572995,  19865137,  12015165,  4372241,  24358985,  472311,  15268372,  32926105,  21060969,  1931209,  7249276,  32572469,  24669573,  15907029,  3308607,  14298967,  19059256,  19220713,  19795883,  18303238,  15076455];
+function rotCode(c) { let o = 0; for (let r = 0; r < 5; r++) for (let col = 0; col < 5; col++) if ((c >> ((4 - col) * 5 + r)) & 1) o |= 1 << (r * 5 + col); return o; }
+const CODE_ROTS = CODES.map(c => { const r = [c]; for (let i = 0; i < 3; i++) r.push(rotCode(r[r.length - 1])); return r; });
+function markerSVG(id, size) {
+  const c = CODES[id], s = size / 7; let o = '<rect x="0" y="0" width="' + size + '" height="' + size + '" fill="#000"/>';
+  for (let r = 0; r < 5; r++) for (let col = 0; col < 5; col++) if (!((c >> (r * 5 + col)) & 1)) o += '<rect x="' + ((col + 1) * s - .02) + '" y="' + ((r + 1) * s - .02) + '" width="' + (s + .04) + '" height="' + (s + .04) + '" fill="#fff"/>';
+  return o;
+}
+/* puzzle bricks : all bonding places on ONE edge, width = number of bonds.
+   Each place (u wide) : left half sticks out, right half is cut in. Turning a brick by 180°
+   swaps the halves, so ANY two edges facing each other interlock place by place. */
+const BU = 48, BB = 83, BD = 7;          // mm : place width, body height (to the edge line), tooth depth
+const MK = 37, MCY = 51.5;               // marker side and centre height (mm) : close to the bonding edge, wide white margin all round
+const BRICK_H = BB + BD;
+function brickPts(n) { const W = n * BU, P = [[0, 0], [W, 0], [W, BB - BD]];
+  for (let i = n - 1; i >= 0; i--) { P.push([(i + .5) * BU, BB - BD], [(i + .5) * BU, BB + BD], [i * BU, BB + BD]); if (i) P.push([i * BU, BB - BD]); }
+  return P; }
+function brickOutline(n, ox = 0, oy = 0) {
+  const P = brickPts(n);
+  return 'M' + P.map(p => (p[0] + ox).toFixed(2) + ' ' + (p[1] + oy).toFixed(2)).join(' L') + ' Z';
+}
+const SUP = { 1: '⁺', '-1': '⁻' };
+const bondWord = n => n === 1 ? 'رابطة واحدة' : n === 2 ? 'رابطتان' : n + ' روابط';
+/* one brick as an SVG group, drawn in mm, origin at its top-left corner */
+function brickSVG(B, x = 0, y = 0, rot = false, cut = true) {
+  const E = EL[B.el], n = B.b, W = n * BU, cx = W / 2, id = 'k' + B.id + '_' + Math.round(x) + '_' + Math.round(y);
+  const tr = rot ? `translate(${x + W} ${y + BRICK_H}) rotate(180)` : `translate(${x} ${y})`;
+  let g = `<g transform="${tr}"><defs><clipPath id="${id}"><path d="${brickOutline(n)}"/></clipPath></defs>`;
+  g += `<path d="${brickOutline(n)}" fill="#fff"/>`;
+  g += `<g clip-path="url(#${id})"><rect x="0" y="0" width="${W}" height="8" fill="${E.col}"/></g>`;
+  const fs = n === 1 ? 3.2 : 4;
+  g += `<text x="${cx}" y="5.5" font-size="${fs}" text-anchor="middle" fill="${B.el === 'H' ? '#222' : E.ink}" font-weight="700" direction="rtl">${E.n}${B.q ? (B.q > 0 ? ' (+)' : ' (−)') : ''} · ${bondWord(n)}</text>`;
+  /* symbol with lone pairs as bars (Algerian Lewis convention) */
+  const sy = 26, sym = B.el + (SUP[B.q] || '');
+  g += `<text x="${cx}" y="${sy}" font-size="12" text-anchor="middle" font-family="'Times New Roman',serif" font-weight="700" fill="#111" direction="ltr">${sym}</text>`;
+  const half = (B.el.length === 2 ? 6.8 : 4.3) + (B.q ? 2.2 : 0), bars = [];
+  if (B.E >= 1) bars.push([cx - half - 2.4, sy - 4.2, 'v']);
+  if (B.E >= 2) bars.push([cx + half + 2.4, sy - 4.2, 'v']);
+  if (B.E >= 3) bars.push([cx, sy - 10.8, 'h']);
+  bars.forEach(([bx, by, o]) => g += o === 'v' ? `<line x1="${bx}" y1="${by - 3.2}" x2="${bx}" y2="${by + 3.2}" stroke="#c0392b" stroke-width=".9" stroke-linecap="round"/>`
+    : `<line x1="${bx - 3.2}" y1="${by}" x2="${bx + 3.2}" y2="${by}" stroke="#c0392b" stroke-width=".9" stroke-linecap="round"/>`);
+  /* marker : near the bonding edge, white all round */
+  g += `<g transform="translate(${cx - MK / 2} ${MCY - MK / 2}) scale(${MK / 70})">${markerSVG(B.id, 70)}</g>`;
+  /* one single electron on each tab (= one bonding place) */
+  for (let i = 0; i < n; i++) g += `<circle cx="${(i + .25) * BU}" cy="${BB + 1}" r="1.5" fill="#d22"/>`;
+  if (cut) g += `<path d="${brickOutline(n)}" fill="none" stroke="#222" stroke-width=".3"/>`;
+  else g += `<path d="${brickOutline(n)}" fill="none" stroke="#555" stroke-width=".25"/>`;
+  return g + '</g>';
+}
+/* ================= AR viewer : marker detection, pose, molecule rendering, card bonding ================= */
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const view = $('view'), vg = view.getContext('2d'), vid = $('vid');
+const PW = 960;                                   // processing width
+const proc = document.createElement('canvas'), pg = proc.getContext('2d', { willReadFrequently: true });
+const UI = { mode: 'rep', alpha: 1, ang: true, spin: false, size: 1.6 };
+let source = null, srcW = 0, srcH = 0, PH = 0, running = false;
+
+/* ---------- camera / image ---------- */
+$('bCam').onclick = async () => {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    vid.srcObject = st; await vid.play(); source = vid; srcW = vid.videoWidth; srcH = vid.videoHeight; go();
+  } catch (e) {
+    $('err').hidden = false;
+    $('err').innerHTML = 'تعذر تشغيل الكاميرا : ' + (window.top !== window ? 'الصفحة مفتوحة داخل إطار يمنع الكاميرا، افتح الملف مباشرة في المتصفح (Chrome).' : location.protocol === 'https:' || location.protocol === 'file:' ? 'اسمح للصفحة باستعمال الكاميرا من إعدادات المتصفح.' : 'يجب فتح الصفحة عبر رابط آمن (https).') + '<br><small>' + (e && e.name ? e.name : '') + '</small>';
+  }
+};
+$('fImg').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { source = im; srcW = im.naturalWidth; srcH = im.naturalHeight; go(); }; im.src = URL.createObjectURL(f); };
+function go() { $('start').hidden = true; view.parentElement.style.minHeight = '0'; $('hint').hidden = false; PH = Math.round(PW * srcH / srcW); proc.width = PW; proc.height = PH; fit(); if (!running) { running = true; requestAnimationFrame(loop); } }
+function fit() { if (!srcW) return; const w = view.parentElement.clientWidth, h = Math.min(w * srcH / srcW, window.innerHeight * .82), ww = h * srcW / srcH, dpr = Math.min(2, window.devicePixelRatio || 1);
+  view.style.width = ww + 'px'; view.style.height = h + 'px'; view.width = Math.round(ww * dpr); view.height = Math.round(h * dpr); }
+window.addEventListener('resize', fit);
+
+/* ---------- linear algebra ---------- */
+function solve(A, b) { const n = b.length; const M = A.map((r, i) => r.concat([b[i]]));
+  for (let i = 0; i < n; i++) { let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]];
+    if (Math.abs(M[i][i]) < 1e-12) return null; for (let r = 0; r < n; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let c = i; c <= n; c++) M[r][c] -= f * M[i][c]; } }
+  return M.map((r, i) => r[n] / r[i]); }
+function homography(src, dst) {   // 3x3, h33 = 1
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); }
+  const h = solve(A, b); return h ? h.concat([1]) : null; }
+const hApply = (h, x, y) => { const w = h[6] * x + h[7] * y + h[8]; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
+
+/* ---------- detection ---------- */
+let gray = null, dark = null, labels = null, stack = null, integ = null, smallMiss = 0, smallSeen = 0;
+function detect() {
+  const W = PW, Hh = PH, N = W * Hh;
+  if (!gray || gray.length !== N) { gray = new Uint8Array(N); dark = new Uint8Array(N); labels = new Int32Array(N); stack = new Int32Array(N); integ = new Float64Array((W + 1) * (Hh + 1)); }
+  const d = pg.getImageData(0, 0, W, Hh).data;
+  for (let i = 0, j = 0; i < N; i++, j += 4) gray[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+  for (let y = 0; y < Hh; y++) { let row = 0; for (let x = 0; x < W; x++) { row += gray[y * W + x]; integ[(y + 1) * (W + 1) + x + 1] = integ[y * (W + 1) + x + 1] + row; } }
+  const r = Math.max(8, Math.round(W / 36));
+  for (let y = 0; y < Hh; y++) { const y0 = Math.max(0, y - r), y1 = Math.min(Hh, y + r + 1);
+    for (let x = 0; x < W; x++) { const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1);
+      const s = integ[y1 * (W + 1) + x1] - integ[y0 * (W + 1) + x1] - integ[y1 * (W + 1) + x0] + integ[y0 * (W + 1) + x0];
+      dark[y * W + x] = gray[y * W + x] * (x1 - x0) * (y1 - y0) < s - 12 * (x1 - x0) * (y1 - y0) ? 1 : 0; } }
+  labels.fill(0); let lab = 0; const found = []; let miss = 0;
+  for (let i = 0; i < N; i++) {
+    if (!dark[i] || labels[i]) continue;
+    lab++; let sp = 0; stack[sp++] = i; labels[i] = lab; let area = 0, mnx = W, mny = Hh, mxx = 0, mxy = 0; const bnd = [];
+    while (sp) { const p = stack[--sp], x = p % W, y = (p / W) | 0; area++;
+      if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y;
+      let edge = false;
+      if (x > 0) { const q = p - 1; if (dark[q]) { if (!labels[q]) { labels[q] = lab; stack[sp++] = q; } } else edge = true; } else edge = true;
+      if (x < W - 1) { const q = p + 1; if (dark[q]) { if (!labels[q]) { labels[q] = lab; stack[sp++] = q; } } else edge = true; } else edge = true;
+      if (y > 0) { const q = p - W; if (dark[q]) { if (!labels[q]) { labels[q] = lab; stack[sp++] = q; } } else edge = true; } else edge = true;
+      if (y < Hh - 1) { const q = p + W; if (dark[q]) { if (!labels[q]) { labels[q] = lab; stack[sp++] = q; } } else edge = true; } else edge = true;
+      if (edge) bnd.push(x, y); }
+    const bw = mxx - mnx + 1, bh = mxy - mny + 1;
+    if (area < 150 || bw < 14 || bh < 14 || area > N * .4 || area / (bw * bh) < .25) continue;
+    const q = quadOf(bnd); if (!q) continue;
+    const m = decode(q); if (m) found.push(m);
+    else { const sd = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); if (sd < 42 && area / (bw * bh) > .45) miss++; }
+  }
+  smallMiss = miss; return found;
+}
+function hull(pts) {   // pts : flat [x,y,...] -> array of [x,y] (monotone chain)
+  const P = []; for (let i = 0; i < pts.length; i += 2) P.push([pts[i], pts[i + 1]]);
+  P.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  up.pop(); lo.pop(); return lo.concat(up);
+}
+const polyArea = (q) => { let a = 0; for (let i = 0; i < q.length; i++) { const p = q[i], n = q[(i + 1) % q.length]; a += p[0] * n[1] - n[0] * p[1]; } return a / 2; };
+function quadOf(bnd) {
+  const h = hull(bnd); if (h.length < 4) return null;
+  const cx = h.reduce((s, p) => s + p[0], 0) / h.length, cy = h.reduce((s, p) => s + p[1], 0) / h.length;
+  const far = (from) => h.reduce((b, p) => { const dd = (p[0] - from[0]) ** 2 + (p[1] - from[1]) ** 2; return dd > b[1] ? [p, dd] : b; }, [null, -1])[0];
+  const p0 = far([cx, cy]), p1 = far(p0);
+  const sd = (p) => ((p1[0] - p0[0]) * (p[1] - p0[1]) - (p1[1] - p0[1]) * (p[0] - p0[0]));
+  let p2 = null, p3 = null, s2 = 0, s3 = 0; h.forEach(p => { const s = sd(p); if (s > s2) { s2 = s; p2 = p; } if (s < s3) { s3 = s; p3 = p; } });
+  if (!p2 || !p3) return null;
+  let q = [p0, p2, p1, p3];
+  const ha = Math.abs(polyArea(h)), qa = polyArea(q);
+  if (Math.abs(qa) < .86 * ha || Math.abs(qa) < 200) return null;
+  if (qa < 0) q = [p0, p3, p1, p2];                  // clockwise on screen (y down)
+  for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 12) return null; }
+  return refine(q, bnd, cx, cy);
+}
+/* corners from straight lines fitted to each side's edge pixels (much steadier than hull extremes) */
+function refine(q, bnd, cx, cy) {
+  const L = [];
+  for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, tol = Math.max(1.6, len * .035);
+    let n = 0, sx = 0, sy = 0; const P = [];
+    for (let k = 0; k < bnd.length; k += 2) { const px = bnd[k] - a[0], py = bnd[k + 1] - a[1], t = px * ux + py * uy, d = Math.abs(px * uy - py * ux);
+      if (d < tol && t > len * .12 && t < len * .88) { P.push(bnd[k], bnd[k + 1]); sx += bnd[k]; sy += bnd[k + 1]; n++; } }
+    if (n < 6) { L.push(null); continue; }
+    const mx = sx / n, my = sy / n; let xx = 0, xy = 0, yy = 0;
+    for (let k = 0; k < P.length; k += 2) { const ex = P[k] - mx, ey = P[k + 1] - my; xx += ex * ex; xy += ex * ey; yy += ey * ey; }
+    const th = .5 * Math.atan2(2 * xy, xx - yy), vx = Math.cos(th), vy = Math.sin(th);
+    let nx = -vy, ny = vx; if ((cx - mx) * nx + (cy - my) * ny > 0) { nx = -nx; ny = -ny; }   // normal pointing outwards
+    L.push({ p: [mx + nx * .5, my + ny * .5], v: [vx, vy] }); }
+  const out = [];
+  for (let i = 0; i < 4; i++) { const A = L[(i + 3) % 4], B = L[i];
+    if (!A || !B) { const p = q[i]; out.push([p[0] + (p[0] - cx > 0 ? .5 : -.5), p[1] + (p[1] - cy > 0 ? .5 : -.5)]); continue; }
+    const det = A.v[0] * B.v[1] - A.v[1] * B.v[0]; if (Math.abs(det) < .2) { out.push(q[i]); continue; }
+    const t = ((B.p[0] - A.p[0]) * B.v[1] - (B.p[1] - A.p[1]) * B.v[0]) / det, P = [A.p[0] + A.v[0] * t, A.p[1] + A.v[1] * t];
+    out.push(Math.hypot(P[0] - q[i][0], P[1] - q[i][1]) < 6 ? P : q[i]); }
+  return out;
+}
+function sampleGray(x, y) { const W = PW; x = Math.max(0, Math.min(W - 1.001, x)); y = Math.max(0, Math.min(PH - 1.001, y));
+  const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * W + x0;
+  return gray[i] * (1 - fx) * (1 - fy) + gray[i + 1] * fx * (1 - fy) + gray[i + W] * (1 - fx) * fy + gray[i + W + 1] * fx * fy; }
+const pop = (v) => { let c = 0; while (v) { v &= v - 1; c++; } return c; };
+function decode(q) {
+  const h = homography([[0, 0], [1, 0], [1, 1], [0, 1]], q); if (!h) return null;
+  const cell = [];
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) { let s = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const [x, y] = hApply(h, (c + .5 + a * .22) / 7, (r + .5 + b * .22) / 7); s += sampleGray(x, y); }
+    cell.push(s / 9); }
+  const border = [], inner = [];
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) (r === 0 || c === 0 || r === 6 || c === 6 ? border : inner).push(cell[r * 7 + c]);
+  const bm = border.reduce((a, b) => a + b, 0) / border.length, imx = Math.max(...inner);
+  if (imx - bm < 35) return null;
+  const t = (bm + imx) / 2;
+  if (border.filter(v => v < t).length < 20) return null;
+  let code = 0; for (let r = 1; r < 6; r++) for (let c = 1; c < 6; c++) if (cell[r * 7 + c] < t) code |= 1 << ((r - 1) * 5 + (c - 1));
+  let best = null;
+  CODE_ROTS.forEach((R, id) => R.forEach((cd, rq) => { const dd = pop(code ^ cd); if (!best || dd < best.d) best = { id, rq, d: dd }; }));
+  if (!best || best.d > 3) return null;
+  const canon = [0, 1, 2, 3].map(k => q[(k + best.rq) % 4]);
+  return { id: best.id, q: canon };
+}
+
+/* ---------- pose ---------- */
+const FOCAL = () => PW * .82;
+function pose(q) {
+  const f = FOCAL(), cx = PW / 2, cy = PH / 2;
+  const Hm = homography([[-.5, .5], [.5, .5], [.5, -.5], [-.5, -.5]], q); if (!Hm) return null;
+  const col = (j) => [(Hm[j] - cx * Hm[6 + j]) / f, (Hm[3 + j] - cy * Hm[6 + j]) / f, Hm[6 + j]];
+  let m1 = col(0), m2 = col(1), m3 = col(2);
+  const lam = 2 / (Math.hypot(...m1) + Math.hypot(...m2));
+  let r1 = sc(m1, lam), r2 = sc(m2, lam), t = sc(m3, lam);
+  if (t[2] < 0) { r1 = sc(r1, -1); r2 = sc(r2, -1); t = sc(t, -1); }
+  r1 = nrm(r1); r2 = nrm(add(r2, r1, -dot3(r2, r1))); const r3 = cross(r1, r2);
+  return { r1, r2, r3, t };
+}
+const toCam = (P, ps) => add(add(add(ps.t, ps.r1, P[0]), ps.r2, P[1]), ps.r3, P[2]);
+function project(Pc) { const f = FOCAL(); return [f * Pc[0] / Pc[2] + PW / 2, f * Pc[1] / Pc[2] + PH / 2]; }
+
+/* ---------- tracking ---------- */
+const TR = new Map();           // id -> {q, seen, ps}
+function track(found, now) {
+  found.forEach(m => { const o = TR.get(m.id); let q = m.q;
+    if (o && now - o.seen < 900) { const side = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); const jump = Math.max(...q.map((p, i) => Math.hypot(p[0] - o.q[i][0], p[1] - o.q[i][1])));
+      if (jump < side * .25) q = q.map((p, i) => [o.q[i][0] * .45 + p[0] * .55, o.q[i][1] * .45 + p[1] * .55]); }
+    TR.set(m.id, { q, seen: now, ps: pose(q) }); });
+  for (const [id, o] of TR) if (now - o.seen > 900 || !o.ps) TR.delete(id);
+}
+
+/* ---------- molecules & atoms states ---------- */
+const STATES = new Map();       // key -> {st, born, R(orientation)}
+function getState(key, make, form0 = 1) { let s = STATES.get(key); if (!s) { s = { st: make(), born: performance.now(), O: null, form: form0 }; STATES.set(key, s); } s.used = true; return s; }
+function orientFor(st) {   // molecule plane faces the viewer standing at the bottom edge of the card
+  const B = st.dom.filter(d => d.t !== 'L'); if (!B.length) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const e1 = B[0].u; let e3 = B.length > 1 ? cross(B[0].u, B[1].u) : cross(e1, [.3, .9, .2]);
+  if (Math.hypot(...e3) < 1e-3) e3 = cross(e1, [0, 0, 1]); e3 = nrm(e3); const f1 = nrm(add(e1, e3, -dot3(e1, e3))), f2 = cross(e3, f1);
+  const t3 = nrm([0, -1, .35]), t1 = [1, 0, 0], t2 = cross(t3, t1);
+  return { E: [f1, f2, e3], T: [t1, t2, t3] };
+}
+function applyO(O, p) { if (!O || !O.E) return p; const a = dot3(p, O.E[0]), b = dot3(p, O.E[1]), c = dot3(p, O.E[2]); return add(add(sc(O.T[0], a), O.T[1], b), O.T[2], c); }
+
+/* ---------- card bonding : atom cards close together form a molecule (octet checked) ---------- */
+function clusters() {
+  const atoms = [...TR.entries()].filter(([id]) => CARDS[id] && CARDS[id].kind === 'atom').map(([id, o]) => ({ id, el: CARDS[id].el, o, c: [(o.q[0][0] + o.q[2][0]) / 2, (o.q[0][1] + o.q[2][1]) / 2], s: (Math.hypot(o.q[0][0] - o.q[1][0], o.q[0][1] - o.q[1][1]) + Math.hypot(o.q[1][0] - o.q[2][0], o.q[1][1] - o.q[2][1])) / 2 }));
+  const par = atoms.map((_, i) => i), fnd = (i) => par[i] === i ? i : (par[i] = fnd(par[i]));
+  for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) { const a = atoms[i], b = atoms[j];
+    if (Math.hypot(a.c[0] - b.c[0], a.c[1] - b.c[1]) < 2.35 * (a.s + b.s) / 2) par[fnd(i)] = fnd(j); }
+  const groups = new Map(); atoms.forEach((a, i) => { const r = fnd(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(a); });
+  return [...groups.values()];
+}
+function bondCluster(g) {   // -> {mol, central, ligCards} or {err}
+  if (g.length < 2) return null;
+  const need = (el) => el === 'H' ? 1 : 8 - EL[el].v;
+  const heavy = g.filter(a => a.el !== 'H'); if (!heavy.length) return { err: 'ذرتا هيدروجين : H₂ ليست ضمن جزيئات الدرس، أضف ذرة مركزية' , g };
+  const cen = heavy.slice().sort((a, b) => need(b.el) - need(a.el) || a.id - b.id)[0], ligs = g.filter(a => a !== cen);
+  const want = need(cen.el), have = ligs.reduce((s, a) => s + need(a.el), 0);
+  if (have !== want) return { err: have < want ? `${cen.el} : تنقص ${want - have} ${want - have === 1 ? 'رابطة' : 'روابط'} لتحقيق الثمانية` : `${cen.el} : روابط زائدة، الثمانية لا تتحقق`, g, cen };
+  if (ligs.length > 4) return { err: 'عدد كبير من الذرات', g, cen };
+  const ord = ligs.slice().sort((a, b) => a.id - b.id);
+  return { mol: { c: cen.el, lig: ord.map(a => L(a.el, need(a.el))) }, cen, ligCards: ord, g };
+}
+function nameOf(mol) { const sig = (M) => M.lig.map(l => l.el + l.bo + l.sub.map(s => s.el).join('')).sort().join('|');
+  const k = MOLS.find(M => (M.q || 0) === (mol.q || 0) && M.c === mol.c && sig(M) === sig(mol)); if (k) return { f: k.f, n: k.n };
+  const cnt = {}; [mol.c].concat(mol.lig.map(l => l.el)).forEach(e => cnt[e] = (cnt[e] || 0) + 1);
+  return { f: Object.keys(cnt).sort((a, b) => (a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? -1 : b === 'H' ? 1 : a.localeCompare(b))).map(e => e + (cnt[e] > 1 ? sub(cnt[e]) : '')).join(''), n: 'جزيء' }; }
+
+
+/* ---------- puzzle bricks : bonds = interlocked places, read from the image ---------- */
+const bMU = (B, X, Y) => [(X - B.b * BU / 2) / MK, -(Y - MCY) / MK];   // brick mm -> marker units
+function brickGeo(id, o) {
+  const B = BRICKS[id - 40], h = homography([[-.5, .5], [.5, .5], [.5, -.5], [-.5, -.5]], o.q); if (!h) return null;
+  const P = (X, Y) => { const m = bMU(B, X, Y); return hApply(h, m[0], m[1]); };
+  const slots = []; for (let i = 0; i < B.b; i++) slots.push(P((i + .5) * BU, BB));
+  const a = P(0, BB), c = P(BU, BB), pitch = Math.hypot(c[0] - a[0], c[1] - a[1]);
+  const e0 = P(B.b * BU / 2, BB), e1 = P(B.b * BU / 2, BB - 20), out = nrm([e0[0] - e1[0], e0[1] - e1[1], 0]);
+  const poly = brickPts(B.b).map(([X, Y]) => P(X, Y)), ctr = P(B.b * BU / 2, BB / 2);
+  return { id, B, el: B.el, o, slots, pitch, out, poly, ctr, pair: new Array(B.b).fill(null) };
+}
+function brickGroups() {
+  const bs = [...TR.entries()].filter(([id, o]) => id >= 40 && BRICKS[id - 40] && o.ps).map(([id, o]) => brickGeo(id, o)).filter(Boolean);
+  const cand = [];
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const A = bs[i], C = bs[j];
+    if (dot3(A.out, C.out) > -.3) continue;                  // edges must face each other
+    const tol = .45 * (A.pitch + C.pitch) / 2;
+    A.slots.forEach((p, a) => C.slots.forEach((q, c) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < tol) cand.push([d, i, a, j, c]); })); }
+  cand.sort((x, y) => x[0] - y[0]);
+  cand.forEach(([, i, a, j, c]) => { if (bs[i].pair[a] || bs[j].pair[c]) return; bs[i].pair[a] = [j, c]; bs[j].pair[c] = [i, a]; });
+  const par = bs.map((_, i) => i), fnd = (i) => par[i] === i ? i : (par[i] = fnd(par[i]));
+  bs.forEach((A, i) => A.pair.forEach(p => { if (p) par[fnd(i)] = fnd(p[0]); }));
+  const G = new Map(); bs.forEach((A, i) => { const r = fnd(i); if (!G.has(r)) G.set(r, []); G.get(r).push(i); });
+  return [...G.values()].map(ix => ({ bs, ix }));
+}
+function formulaOf(els, q) { const cnt = {}; els.forEach(e => cnt[e] = (cnt[e] || 0) + 1);
+  return Object.keys(cnt).sort((a, b) => (a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? -1 : b === 'H' ? 1 : a.localeCompare(b))).map(e => e + (cnt[e] > 1 ? sub(cnt[e]) : '')).join('') + (q > 0 ? '⁺' : q < 0 ? '⁻' : ''); }
+function brickMolecule(g) {    // -> {mol, cen, ligs, free, bo}
+  const { bs, ix } = g, bo = new Map(), nb = new Map();
+  ix.forEach(i => { nb.set(i, new Set()); bs[i].pair.forEach(p => { if (!p) return; const k = Math.min(i, p[0]) + '-' + Math.max(i, p[0]); bo.set(k, (bo.get(k) || 0) + .5); nb.get(i).add(p[0]); }); });
+  const free = ix.filter(i => bs[i].pair.some(p => !p));
+  const q = ix.reduce((s, i) => s + bs[i].B.q, 0), f = formulaOf(ix.map(i => bs[i].el), q);
+  if (free.length) return { free, f };
+  const nE = [...bo.keys()].length; if (nE !== ix.length - 1) return { f, big: 'حلقة' };
+  const cen = ix.slice().sort((a, b) => nb.get(b).size - nb.get(a).size || (bs[a].el === 'H') - (bs[b].el === 'H') || bs[b].B.b - bs[a].B.b || bs[a].id - bs[b].id)[0];
+  const BO = (a, b) => bo.get(Math.min(a, b) + '-' + Math.max(a, b));
+  const ligs = [...nb.get(cen)].sort((a, b) => bs[a].id - bs[b].id);
+  if (ligs.length > 4) return { f, big: 'كبير' };
+  let deep = false;
+  const mol = { c: bs[cen].el, q: bs[cen].B.q, lig: ligs.map(l => L(bs[l].el, BO(cen, l), [...nb.get(l)].filter(x => x !== cen).map(x => { if (nb.get(x).size > 1) deep = true; return L(bs[x].el, BO(l, x)); }))) };
+  if (deep) return { f, big: 'سلسلة' };
+  return { mol, cen, ligs, f };
+}
+const freeWord = (k) => k === 1 ? 'خانة فارغة' : k === 2 ? 'خانتان فارغتان' : k + ' خانات فارغة';
+function poly(pts, col, w = 3, fill) { vg.save(); vg.beginPath(); pts.forEach((p, i) => i ? vg.lineTo(p[0] * K, p[1] * K) : vg.moveTo(p[0] * K, p[1] * K)); vg.closePath();
+  if (fill) { vg.fillStyle = fill; vg.fill(); } vg.strokeStyle = col; vg.lineWidth = w; vg.lineJoin = 'round'; vg.stroke(); vg.restore(); }
+function drawBricks(now, rows) {
+  brickGroups().forEach(g => {
+    const { bs, ix } = g, r = brickMolecule(g);
+    const gc = ix.map(i => bs[i].ctr).reduce((s, p) => [s[0] + p[0] / ix.length, s[1] + p[1] / ix.length], [0, 0]);
+    const lone = ix.length === 1;
+    const okMol = r.mol && !lone;
+    ix.forEach(i => poly(bs[i].poly, okMol ? '#22c55e' : lone ? '#38bdf8' : '#f59e0b', 3));
+    if (okMol) {
+      const key = 'b' + ix.map(i => bs[i].id + ':' + bs[i].pair.map(p => p ? bs[p[0]].id : '-').join('')).sort().join('|');
+      const rec = getState(key, () => newState(r.mol), 0); if (!rec.t0) rec.t0 = now; rec.form = Math.min(1, (now - rec.t0) / 1100);
+      const C = bs[r.cen], cp = C.o.ps;
+      const inC = (ps2, P) => { const d = add(toCam(P, ps2), cp.t, -1); return [dot3(d, cp.r1), dot3(d, cp.r2), dot3(d, cp.r3)]; };
+      const used = C.pair.map((p, k) => p ? bMU(C.B, (k + .5) * BU, BB) : null).filter(Boolean);
+      const anchor = used.reduce((s, p) => [s[0] + p[0] / used.length, s[1] + p[1] / used.length], [0, 0]);
+      const from = { c: add(inC(cp, [0, 0, 0]), [0, 0, .5]), l: r.ligs.map(l => add(inC(bs[l].o.ps, [0, 0, 0]), [0, 0, .5])) };
+      const A = rec.st.A, nm = nameOf(r.mol);
+      const ang = renderMol(rec, cp, anchor, 1.5, rec.form >= 1 ? `✓ ${nm.f} · ${UI.mode === 'rep' ? 'شكل التنافر : ' + A.rep[0] : 'هندسة الجزيء : ' + A.geo}` : 'تتكوّن الروابط ...', from);
+      rows.push([nm.f, (nm.n === 'جزيء' ? 'جزيء' : nm.n) + ' (من القطع المركّبة)', A.type, A.rep[0], A.geo, ang]);
+      return;
+    }
+    if (r.big) { pill(`✓ ${r.f} : جزيء صحيح — كل الخانات ممتلئة (شكله خارج المقرر)`, gc[0] * K, gc[1] * K, '#14532d', '#dcfce7', 15, 'rtl');
+      rows.push([r.f, 'جزيء صحيح (أكثر من ذرة مركزية)', '—', '—', '—', null]); return; }
+    // single brick, or unfinished assembly : show each atom with its single electrons, mark the empty places
+    ix.forEach(i => { const b = bs[i], E = EL[b.el];
+      const rec = getState('a' + b.id, () => newState({ c: b.el, q: b.B.q, lig: [] }, b.B.b));
+      renderMol(rec, b.o.ps, [0, 0], .42, lone ? `${b.el}${b.B.q > 0 ? '⁺' : b.B.q < 0 ? '⁻' : ''} : ${b.B.b} ${b.B.b === 1 ? 'إلكترون عازب' : 'إلكترونات عازبة'}` : null);
+      if (!lone) b.pair.forEach((p, k) => { if (p) return; const s = b.slots[k], R = b.pitch * .32 * K * (1 + .12 * Math.sin(now / 180));
+        vg.save(); vg.strokeStyle = '#ef4444'; vg.lineWidth = 3; vg.setLineDash([6, 5]); vg.beginPath(); vg.arc(s[0] * K, s[1] * K, R, 0, 7); vg.stroke(); vg.restore(); }); });
+    if (!lone) { const msg = r.free.map(i => `${bs[i].el} : ${freeWord(bs[i].pair.filter(p => !p).length)}`).join(' · ');
+      pill(`${r.f} غير مكتمل — ${msg}`, gc[0] * K, gc[1] * K, '#7c2d12', '#ffedd5', 15, 'rtl');
+      rows.push([r.f, 'غير مكتمل : ' + msg, '—', '—', '—', null]); }
+  });
+}
+
+/* ---------- drawing ---------- */
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  if (f > 0) { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; } else { r *= 1 + f; g *= 1 + f; b *= 1 + f; } return `rgb(${r | 0},${g | 0},${b | 0})`; }
+let K = 1;   // display px per processing px
+function drawScene(items) {   // items : {z, f}
+  items.sort((a, b) => b.z - a.z).forEach(it => it.f());
+}
+function renderMol(rec, ps, anchor, scale0, info, fromPts) { const scale = scale0 * UI.size;
+  const st = rec.st; if (!st.settled) relax(st, 30); if (st.settled && !rec.O) rec.O = orientFor(st);
+  if (UI.spin) rec.spin = (rec.spin || 0) + .012;
+  const { atoms, bonds, lobes, singles } = model(st);
+  const ext = Math.max(1.6, ...atoms.map(a => Math.hypot(...a.p) + EL[a.el].r * .62));
+  const s = scale / ext, h = scale + .12;
+  const sp = rec.spin || 0, cs = Math.cos(sp), sn = Math.sin(sp);
+  const toCard = (p) => { const q = applyO(rec.O, p); const x = q[0] * cs - q[1] * sn, y = q[0] * sn + q[1] * cs; return [anchor[0] + x * s, anchor[1] + y * s, h + q[2] * s]; };
+  const F = rec.form === undefined ? 1 : Math.min(1, rec.form);
+  const ease = (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const PT = atoms.map((a, i) => { let P = toCard(a.p); if (fromPts && F < 1) { const src = i === 0 ? fromPts.c : fromPts.l[a.lig]; if (src) { const e = ease(F); P = [src[0] * (1 - e) + P[0] * e, src[1] * (1 - e) + P[1] * e, src[2] * (1 - e) + P[2] * e]; } }
+    const C = toCam(P, ps); const xy = project(C); return { x: xy[0] * K, y: xy[1] * K, z: C[2], P }; });
+  const f = FOCAL(), px = (len, z) => len * f / z * K;
+  const it = [];
+  // shadow on the card
+  { const c0 = toCam([anchor[0], anchor[1], 0], ps), c1 = toCam([anchor[0] + scale * .9, anchor[1], 0], ps), c2 = toCam([anchor[0], anchor[1] + scale * .9, 0], ps);
+    const a = project(c0), b = project(c1), c = project(c2);
+    it.push({ z: 1e9, f: () => { vg.save(); vg.fillStyle = 'rgba(0,0,0,.18)'; vg.beginPath(); vg.ellipse(a[0] * K, a[1] * K, Math.hypot(b[0] - a[0], b[1] - a[1]) * K, Math.hypot(c[0] - a[0], c[1] - a[1]) * K, Math.atan2(b[1] - a[1], b[0] - a[0]), 0, 7); vg.fill(); vg.restore(); } }); }
+  bonds.forEach(b => { const A = PT[b.a], B = PT[b.b]; it.push({ z: (A.z + B.z) / 2 + .001, f: () => {
+    const dx = B.x - A.x, dy = B.y - A.y, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, w = px(.15 * s, (A.z + B.z) / 2);
+    (b.bo === 1 ? [0] : b.bo === 2 ? [-.85, .85] : [-1.4, 0, 1.4]).forEach(o => { const ox = nx * o * w * .75, oy = ny * o * w * .75, mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+      [[A, atoms[b.a].el], [B, atoms[b.b].el]].forEach(([Q, e]) => { vg.save(); vg.lineCap = 'round'; vg.strokeStyle = shade(EL[e].col, -.45); vg.lineWidth = w * (b.bo === 1 ? 1 : .62) + 2;
+        vg.beginPath(); vg.moveTo(Q.x + ox, Q.y + oy); vg.lineTo(mx + ox, my + oy); vg.stroke(); vg.strokeStyle = shade(EL[e].col, .05); vg.lineWidth = w * (b.bo === 1 ? 1 : .62);
+        vg.beginPath(); vg.moveTo(Q.x + ox, Q.y + oy); vg.lineTo(mx + ox, my + oy); vg.stroke(); vg.restore(); }); }); } }); });
+  atoms.forEach((a, i) => { const Q = PT[i]; it.push({ z: Q.z, f: () => { const r = px(EL[a.el].r * .62 * s, Q.z), col = EL[a.el].col;
+    const gr = vg.createRadialGradient(Q.x - r * .35, Q.y - r * .38, r * .08, Q.x, Q.y, r); gr.addColorStop(0, shade(col, .65)); gr.addColorStop(.45, col); gr.addColorStop(1, shade(col, -.5));
+    vg.save(); vg.fillStyle = gr; vg.beginPath(); vg.arc(Q.x, Q.y, r, 0, 7); vg.fill();
+    vg.font = `700 ${Math.max(14 * DPR(), r * .8)}px 'Times New Roman', serif`; vg.textAlign = 'center'; vg.textBaseline = 'middle'; vg.direction = 'ltr';
+    vg.lineWidth = 3; vg.strokeStyle = a.el === 'H' ? 'rgba(255,255,255,.85)' : 'rgba(0,0,0,.4)'; vg.strokeText(a.el, Q.x, Q.y + 1); vg.fillStyle = EL[a.el].ink; vg.fillText(a.el, Q.x, Q.y + 1); vg.restore(); } }); });
+  const la = UI.alpha * F, o0 = PT[0];
+  if (la > .02) lobes.forEach(l => { const cP = toCam(toCard(sc(l.u, .78)), ps), tP = toCam(toCard(sc(l.u, 1.5)), ps), c = project(cP), t = project(tP);
+    it.push({ z: cP[2] - .001, f: () => { const cx = c[0] * K, cy = c[1] * K, dx = t[0] * K - o0.x, dy = t[1] * K - o0.y, L2 = Math.hypot(dx, dy), an = Math.atan2(dy, dx), wv = px(.36 * s, cP[2]), lv = Math.max(wv * 1.05, L2 * .55);
+      vg.save(); vg.globalAlpha = la; vg.translate(cx, cy); vg.rotate(an); const gr = vg.createRadialGradient(0, 0, 2, 0, 0, lv); gr.addColorStop(0, 'rgba(255,170,190,.8)'); gr.addColorStop(1, 'rgba(230,90,120,.45)');
+      vg.fillStyle = gr; vg.strokeStyle = 'rgba(200,40,80,.9)'; vg.lineWidth = 1.8; vg.beginPath(); vg.ellipse(0, 0, lv, wv, 0, 0, 7); vg.fill(); vg.stroke();
+      vg.fillStyle = '#d0102c'; [-1, 1].forEach(q => { vg.beginPath(); vg.arc(lv * .3, q * wv * .32, Math.max(2.5, wv * .14), 0, 7); vg.fill(); }); vg.restore(); } }); });
+  singles.forEach(sg => { const P = toCam(toCard(sc(sg.u, 1.05)), ps), p2 = project(P); it.push({ z: P[2], f: () => { vg.save(); vg.fillStyle = '#2563eb'; vg.shadowColor = '#60a5fa'; vg.shadowBlur = 8; vg.beginPath(); vg.arc(p2[0] * K, p2[1] * K, Math.max(3, px(.1 * s, P[2])), 0, 7); vg.fill(); vg.restore(); } }); });
+  drawScene(it);
+  // angle
+  const ang = bondAngle(st);
+  if (UI.ang && ang !== null && F >= 1) { const B = st.dom.filter(d => d.t === 'B'), a = B[0].u, b = B[1].u, th = Math.acos(Math.max(-1, Math.min(1, dot3(a, b)))), pts = [];
+    for (let i = 0; i <= 24; i++) { const t2 = i / 24, s1 = Math.sin((1 - t2) * th) / Math.sin(th || 1), s2 = Math.sin(t2 * th) / Math.sin(th || 1); const q = project(toCam(toCard(sc(add(sc(a, s1), b, s2), .6)), ps)); pts.push([q[0] * K, q[1] * K]); }
+    vg.save(); vg.strokeStyle = '#f2b705'; vg.lineWidth = 3; vg.beginPath(); pts.forEach((p, i) => i ? vg.lineTo(p[0], p[1]) : vg.moveTo(p[0], p[1])); vg.stroke(); vg.restore();
+    const m = pts[12], dx = m[0] - o0.x, dy = m[1] - o0.y, dl = Math.hypot(dx, dy) || 1; pill('α = ' + ang.toFixed(1) + '°', m[0] + dx / dl * 34, m[1] + dy / dl * 34, '#7a5600', '#fff4c2', 15, 'ltr'); }
+  // label above
+  if (info) { const top = Math.min(...PT.map(p => p.y)) - 26; pill(info, PT[0].x, top, '#fff', 'rgba(18,22,30,.85)', 15, 'rtl'); }
+  return ang;
+}
+const DPR = () => Math.max(1, vg.canvas.width / (vg.canvas.clientWidth || vg.canvas.width));
+function pill(txt, x, y, col, bg, size, dir) { size *= DPR() * 1.2; vg.save(); vg.font = `700 ${size}px 'Noto Kufi Arabic', Tahoma, sans-serif`; vg.direction = dir; vg.textAlign = 'center'; vg.textBaseline = 'middle';
+  const w = vg.measureText(txt).width; x = Math.min(Math.max(x, w / 2 + 12), vg.canvas.width - w / 2 - 12); y = Math.min(Math.max(y, size + 4), vg.canvas.height - size - 4); vg.fillStyle = bg; vg.beginPath(); vg.roundRect(x - w / 2 - 10, y - size * .9, w + 20, size * 1.8, size * .9); vg.fill(); vg.fillStyle = col; vg.fillText(txt, x, y); vg.restore(); }
+function outline(q, col) { vg.save(); vg.strokeStyle = col; vg.lineWidth = 3; vg.beginPath(); q.forEach((p, i) => i ? vg.lineTo(p[0] * K, p[1] * K) : vg.moveTo(p[0] * K, p[1] * K)); vg.closePath(); vg.stroke(); vg.restore(); }
+
+/* ---------- main loop ---------- */
+let lastList = '';
+function loop(now) {
+  if (source === vid && vid.readyState < 2) { requestAnimationFrame(loop); return; }
+  pg.drawImage(source, 0, 0, PW, PH);
+  const tD = performance.now(), found = detect(), msD = performance.now() - tD; track(found, now);
+  K = view.width / PW;
+  vg.drawImage(source, 0, 0, view.width, view.height);
+  UI.alpha += ((UI.mode === 'rep' ? 1 : 0) - UI.alpha) * .12;
+  STATES.forEach(s => s.used = false);
+  const rows = [];
+  // molecule cards
+  for (const [id, o] of TR) { const c = CARDS[id]; if (!c || c.kind !== 'mol' || !o.ps) continue; outline(o.q, '#22c55e');
+    const rec = getState('m' + id, () => newState(c.mol)), A = rec.st.A;
+    const ang = renderMol(rec, o.ps, [0, 0], .62, `${c.mol.f} · ${UI.mode === 'rep' ? 'شكل التنافر : ' + A.rep[0] : 'هندسة الجزيء : ' + A.geo}`);
+    rows.push([c.mol.f, c.mol.n, A.type, A.rep[0], A.geo, ang]); }
+  // atom cards : clusters
+  clusters().forEach(g => {
+    const b = bondCluster(g);
+    if (b && b.mol) {
+      const key = 'c' + g.map(a => a.id).sort((x, y) => x - y).join('-'), rec = getState(key, () => newState(b.mol), 0);
+      if (!rec.t0) rec.t0 = now; rec.form = Math.min(1, (now - rec.t0) / 1100);
+      const cp = b.cen.o.ps; g.forEach(a => outline(a.o.q, '#38bdf8'));
+      // positions of every card in the frame of the central card (marker units)
+      const inC = (ps2) => { const d = add(ps2.t, cp.t, -1); return [dot3(d, cp.r1), dot3(d, cp.r2), dot3(d, cp.r3)]; };
+      const cen = g.map(a => inC(a.o.ps)).reduce((s, p) => add(s, p), [0, 0, 0]).map(v => v / g.length);
+      const from = { c: add(inC(cp), [0, 0, .5]), l: b.ligCards.map(a => add(inC(a.o.ps), [0, 0, .5])) };
+      const A = rec.st.A, nm = nameOf(b.mol);
+      const ang = renderMol(rec, cp, [cen[0], cen[1]], .75, rec.form >= 1 ? `✓ ${nm.f} · ${UI.mode === 'rep' ? 'شكل التنافر : ' + A.rep[0] : 'هندسة الجزيء : ' + A.geo}` : 'تتكوّن الروابط ...', from);
+      rows.push([nm.f, nm.n + ' (من بطاقات الذرات)', A.type, A.rep[0], A.geo, ang]);
+    } else {
+      g.forEach(a => { outline(a.o.q, b && b.err ? '#f59e0b' : '#38bdf8');
+        const v = EL[a.el].v, singles = v <= 4 ? v : 8 - v, rec = getState('a' + a.id, () => newState({ c: a.el, lig: [] }, singles));
+        renderMol(rec, a.o.ps, [0, 0], .42, `${a.el} : ${singles} ${singles === 1 ? 'إلكترون عازب' : 'إلكترونات عازبة'}`); });
+      if (b && b.err) { const c0 = g[0].c; pill(b.err, c0[0] * K, c0[1] * K + 30, '#7c2d12', '#ffedd5', 15, 'rtl'); }
+    }
+  });
+  drawBricks(now, rows);
+  STATES.forEach((s, k) => { if (!s.used) STATES.delete(k); });
+  if (smallMiss > 0) smallSeen = now;
+  $('hint').textContent = now - smallSeen < 1500 ? 'قرّب الهاتف قليلا : بعض المربعات السوداء صغيرة جدا في الصورة' : TR.size ? (TR.size === 1 ? 'بطاقة واحدة' : TR.size + ' بطاقات') + ' — حرّك البطاقة لتدوير الجزيء' : 'وجّه الكاميرا نحو بطاقة … (إضاءة جيدة، و البطاقة كاملة في الصورة)';
+  const html = rows.map(r => `<div class="it"><b class="f">${r[0]}</b><span>${r[1]}</span><span class="m">${r[2]}</span><span>تنافر : ${r[3]}</span><span>هندسة : ${r[4]}</span>${r[5] !== null ? `<span class="m">α = ${r[5].toFixed(1)}°</span>` : ''}</div>`).join('');
+  if (html !== lastList) { $('list').innerHTML = html; lastList = html; }
+  window.__ar = { found: found.map(m => m.id), tracked: [...TR.keys()], rows, ms: msD };
+  if (source !== vid) { setTimeout(() => requestAnimationFrame(loop), 30); return; }
+  requestAnimationFrame(loop);
+}
+$('mRep').onclick = () => { UI.mode = 'rep'; $('mRep').classList.add('on'); $('mMol').classList.remove('on'); };
+$('mMol').onclick = () => { UI.mode = 'mol'; $('mMol').classList.add('on'); $('mRep').classList.remove('on'); };
+$('oAng').onchange = (e) => UI.ang = e.target.checked; $('oSpin').onchange = (e) => UI.spin = e.target.checked; $('oSize').oninput = (e) => UI.size = +e.target.value;
+})();
+</script></body></html>
