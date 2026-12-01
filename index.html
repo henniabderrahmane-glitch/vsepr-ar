@@ -21,17 +21,25 @@ button.big { font-size: 18px; padding: 12px 26px; background: var(--blue); color
 [hidden] { display: none !important; }
 .hint { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); color: #fff; padding: 4px 14px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
 .list { display: grid; gap: 6px; margin-top: 10px; }
+.it .lw { flex-basis: 100%; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; } .it .lw svg { background: rgba(255,255,255,.04); border-radius: 8px; }
+.it .cnt { color: var(--yellow); } .it .iso { flex-basis: 100%; color: #9fd3ff; }
 .it { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
 .it .f { font: 700 20px 'Times New Roman', serif; direction: ltr; unicode-bidi: isolate; color: var(--yellow); }
 .it .m { direction: ltr; unicode-bidi: isolate; font-family: 'Times New Roman', serif; }
 </style></head><body>
 <div class="app">
   <header class="top">
-    <div class="ttl">جزيئات بالواقع المعزز <span>— الأستاذ حني عبد الرحمان</span></div>
+    <div class="ttl">جزيئات بالواقع المعزز <span>— الأستاذ حني عبد الرحمان · الإصدار 3</span></div>
     <div class="row">
       <button id="mRep" class="on">شكل التنافر</button><button id="mMol">هندسة الجزيء</button>
       <label class="chk"><input type="checkbox" id="oAng" checked> الزاوية</label>
       <label class="chk"><input type="checkbox" id="oSpin"> دوران</label><label class="chk">الحجم <input type="range" id="oSize" min="1" max="3" step=".1" value="1.6"></label>
+    </div>
+    <div class="row">
+      <button id="sBall" class="on">كرات و عصي</button><button id="sFill">نموذج متراص</button>
+      <label class="chk"><input type="checkbox" id="oFace"> الأوجه</label>
+      <label class="chk"><input type="checkbox" id="oLew" checked> تمثيل لويس</label>
+      <button id="bCh">🎯 تحدٍّ</button><button id="bPng">📷 حفظ صورة</button>
     </div>
   </header>
   <div class="stagew">
@@ -239,7 +247,7 @@ const $ = (id) => document.getElementById(id);
 const view = $('view'), vg = view.getContext('2d'), vid = $('vid');
 const PW = 960;                                   // processing width
 const proc = document.createElement('canvas'), pg = proc.getContext('2d', { willReadFrequently: true });
-const UI = { mode: 'rep', alpha: 1, ang: true, spin: false, size: 1.6 };
+const UI = { mode: 'rep', alpha: 1, ang: true, spin: false, size: 1.6, fill: false, faces: false, lewis: true };
 let source = null, srcW = 0, srcH = 0, PH = 0, running = false;
 
 /* ---------- camera / image ---------- */
@@ -480,6 +488,19 @@ function brickMolecule(g) {    // -> {mol, cen, ligs, free, bo}
   if (deep) return { f, big: 'سلسلة' };
   return { mol, cen, ligs, f };
 }
+const molEls = (mol) => [mol.c].concat(...mol.lig.map(l => [l.el].concat(l.sub.map(x => x.el))));
+const molFormula = (mol) => formulaOf(molEls(mol), mol.q || 0);
+function elecCount(mol) { const ve = molEls(mol).reduce((a, e) => a + EL[e].v, 0) - (mol.q || 0), bp = mol.lig.reduce((a, l) => a + l.bo + l.sub.reduce((b, x) => b + x.bo, 0), 0);
+  return { ve, bp, nbp: ve / 2 - bp, cen: analyse(mol).e }; }
+const ISO = { 'C₂H₆O': 'لهذه الصيغة متماكبان : الإيثانول CH₃–CH₂–OH و ثنائي ميثيل الإيثر CH₃–O–CH₃', 'C₂H₇N': 'لهذه الصيغة متماكبان : إيثيل أمين CH₃–CH₂–NH₂ و ثنائي ميثيل أمين CH₃–NH–CH₃',
+  'C₂H₄Cl₂': 'لهذه الصيغة متماكبان : 1،1-ثنائي كلورو الإيثان و 1،2-ثنائي كلورو الإيثان', 'C₂H₅Cl': '', 'CH₄O': '' };
+const CHT = [['CH₄', 'C', 4], ['NH₃', 'N', 3], ['H₂O', 'O', 2], ['H₂S', 'S', 2], ['HCl', 'Cl', 1], ['HF', 'F', 1], ['PH₃', 'P', 3], ['CH₃Cl', 'C', 3, ['Cl']], ['CH₂Cl₂', 'C', 2, ['Cl', 'Cl']], ['CHCl₃', 'C', 1, ['Cl', 'Cl', 'Cl']],
+  ['CCl₄', 'C', 0, ['Cl', 'Cl', 'Cl', 'Cl']], ['PCl₃', 'P', 0, ['Cl', 'Cl', 'Cl']], ['NCl₃', 'N', 0, ['Cl', 'Cl', 'Cl']], ['CO₂', 'C', 0, ['O', 'O']], ['HCN', 'C', 1, ['N']], ['H₂CO', 'C', 2, ['O']],
+  ['N₂', 'N', 0, ['N']], ['O₂', 'O', 0, ['O']], ['C₂H₂', 'C', 2, ['C']], ['C₂H₄', 'C', 4, ['C']], ['C₂H₆', 'C', 6, ['C']], ['CH₃OH', 'C', 4, ['O']], ['HOCl', 'O', 1, ['Cl']],
+  ['NH₄⁺', 'N', 4, [], 1], ['H₃O⁺', 'O', 3, [], 1], ['OH⁻', 'O', 1, [], -1], ['C₂H₆O', 'C', 6, ['C', 'O']]].map(([show, c, nH, oth = [], q = 0]) => ({ show, key: formulaOf([c].concat(Array(nH).fill('H'), oth), q) }));
+const CH = { on: false, t: null, ok: 0, n: 0, done: false };
+function chNew() { let t; do { t = CHT[Math.floor(Math.random() * CHT.length)]; } while (CH.t && t.key === CH.t.key && CHT.length > 1); CH.t = t; CH.done = false; CH.on = true; }
+function chCheck(f) { if (CH.on && !CH.done && CH.t && f === CH.t.key) { CH.done = true; CH.ok++; CH.n++; CH.doneAt = performance.now(); } }
 const freeWord = (k) => k === 1 ? 'خانة فارغة' : k === 2 ? 'خانتان فارغتان' : k + ' خانات فارغة';
 function poly(pts, col, w = 3, fill) { vg.save(); vg.beginPath(); pts.forEach((p, i) => i ? vg.lineTo(p[0] * K, p[1] * K) : vg.moveTo(p[0] * K, p[1] * K)); vg.closePath();
   if (fill) { vg.fillStyle = fill; vg.fill(); } vg.strokeStyle = col; vg.lineWidth = w; vg.lineJoin = 'round'; vg.stroke(); vg.restore(); }
@@ -499,12 +520,12 @@ function drawBricks(now, rows) {
       const anchor = used.reduce((s, p) => [s[0] + p[0] / used.length, s[1] + p[1] / used.length], [0, 0]);
       const from = { c: add(inC(cp, [0, 0, 0]), [0, 0, .5]), l: r.ligs.map(l => add(inC(bs[l].o.ps, [0, 0, 0]), [0, 0, .5])) };
       const A = rec.st.A, nm = nameOf(r.mol);
-      const ang = renderMol(rec, cp, anchor, 1.5, rec.form >= 1 ? `✓ ${nm.f} · ${UI.mode === 'rep' ? 'شكل التنافر : ' + A.rep[0] : 'هندسة الجزيء : ' + A.geo}` : 'تتكوّن الروابط ...', from);
-      rows.push([nm.f, (nm.n === 'جزيء' ? 'جزيء' : nm.n) + ' (من القطع المركّبة)', A.type, A.rep[0], A.geo, ang]);
+      const ang = renderMol(rec, cp, anchor, 1.5, rec.form >= 1 ? `✓ ${r.f} · ${UI.mode === 'rep' ? 'شكل التنافر : ' + A.rep[0] : 'هندسة الجزيء : ' + A.geo}` : 'تتكوّن الروابط ...', from);
+      rows.push([r.f, (nm.n === 'جزيء' ? 'جزيء' : nm.n) + ' (من القطع المركّبة)', A.type, A.rep[0], A.geo, ang, r.mol]); if (rec.form >= 1) chCheck(r.f);
       return;
     }
     if (r.big) { pill(`✓ ${r.f} : جزيء صحيح — كل الخانات ممتلئة (شكله خارج المقرر)`, gc[0] * K, gc[1] * K, '#14532d', '#dcfce7', 15, 'rtl');
-      rows.push([r.f, 'جزيء صحيح (أكثر من ذرة مركزية)', '—', '—', '—', null]); return; }
+      rows.push([r.f, 'جزيء صحيح (أكثر من ذرة مركزية)', '—', '—', '—', null]); chCheck(r.f); return; }
     // single brick, or unfinished assembly : show each atom with its single electrons, mark the empty places
     ix.forEach(i => { const b = bs[i], E = EL[b.el];
       const rec = getState('a' + b.id, () => newState({ c: b.el, q: b.B.q, lig: [] }, b.B.b));
@@ -542,19 +563,26 @@ function renderMol(rec, ps, anchor, scale0, info, fromPts) { const scale = scale
   { const c0 = toCam([anchor[0], anchor[1], 0], ps), c1 = toCam([anchor[0] + scale * .9, anchor[1], 0], ps), c2 = toCam([anchor[0], anchor[1] + scale * .9, 0], ps);
     const a = project(c0), b = project(c1), c = project(c2);
     it.push({ z: 1e9, f: () => { vg.save(); vg.fillStyle = 'rgba(0,0,0,.18)'; vg.beginPath(); vg.ellipse(a[0] * K, a[1] * K, Math.hypot(b[0] - a[0], b[1] - a[1]) * K, Math.hypot(c[0] - a[0], c[1] - a[1]) * K, Math.atan2(b[1] - a[1], b[0] - a[0]), 0, 7); vg.fill(); vg.restore(); } }); }
-  bonds.forEach(b => { const A = PT[b.a], B = PT[b.b]; it.push({ z: (A.z + B.z) / 2 + .001, f: () => {
+  // faces of the shape (pyramid, tetrahedron, triangle) : translucent, behind the atoms
+  if (UI.faces && F >= 1) { const Lg = bonds.filter(b => b.a === 0).map(b => b.b), fc = [], C3 = (a, b, c) => fc.push([a, b, c]);
+    if (Lg.length === 4) { C3(Lg[0], Lg[1], Lg[2]); C3(Lg[0], Lg[1], Lg[3]); C3(Lg[0], Lg[2], Lg[3]); C3(Lg[1], Lg[2], Lg[3]); }
+    else if (Lg.length === 3 && lobes.length === 1) { C3(0, Lg[0], Lg[1]); C3(0, Lg[1], Lg[2]); C3(0, Lg[2], Lg[0]); C3(Lg[0], Lg[1], Lg[2]); }
+    else if (Lg.length === 3) C3(Lg[0], Lg[1], Lg[2]);
+    fc.forEach(([a, b, c]) => { const P1 = PT[a], P2 = PT[b], P3 = PT[c]; it.push({ z: (P1.z + P2.z + P3.z) / 3 + .002, f: () => { vg.save(); vg.beginPath(); vg.moveTo(P1.x, P1.y); vg.lineTo(P2.x, P2.y); vg.lineTo(P3.x, P3.y); vg.closePath();
+      vg.fillStyle = 'rgba(88,196,221,.2)'; vg.fill(); vg.strokeStyle = 'rgba(88,196,221,.85)'; vg.lineWidth = 2; vg.setLineDash([7, 5]); vg.stroke(); vg.restore(); } }); }); }
+  if (!UI.fill) bonds.forEach(b => { const A = PT[b.a], B = PT[b.b]; it.push({ z: (A.z + B.z) / 2 + .001, f: () => {
     const dx = B.x - A.x, dy = B.y - A.y, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, w = px(.15 * s, (A.z + B.z) / 2);
     (b.bo === 1 ? [0] : b.bo === 2 ? [-.85, .85] : [-1.4, 0, 1.4]).forEach(o => { const ox = nx * o * w * .75, oy = ny * o * w * .75, mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
       [[A, atoms[b.a].el], [B, atoms[b.b].el]].forEach(([Q, e]) => { vg.save(); vg.lineCap = 'round'; vg.strokeStyle = shade(EL[e].col, -.45); vg.lineWidth = w * (b.bo === 1 ? 1 : .62) + 2;
         vg.beginPath(); vg.moveTo(Q.x + ox, Q.y + oy); vg.lineTo(mx + ox, my + oy); vg.stroke(); vg.strokeStyle = shade(EL[e].col, .05); vg.lineWidth = w * (b.bo === 1 ? 1 : .62);
         vg.beginPath(); vg.moveTo(Q.x + ox, Q.y + oy); vg.lineTo(mx + ox, my + oy); vg.stroke(); vg.restore(); }); }); } }); });
-  atoms.forEach((a, i) => { const Q = PT[i]; it.push({ z: Q.z, f: () => { const r = px(EL[a.el].r * .62 * s, Q.z), col = EL[a.el].col;
+  atoms.forEach((a, i) => { const Q = PT[i]; it.push({ z: Q.z, f: () => { const r = px(EL[a.el].r * (UI.fill ? 1.45 : .62) * s, Q.z), col = EL[a.el].col;
     const gr = vg.createRadialGradient(Q.x - r * .35, Q.y - r * .38, r * .08, Q.x, Q.y, r); gr.addColorStop(0, shade(col, .65)); gr.addColorStop(.45, col); gr.addColorStop(1, shade(col, -.5));
     vg.save(); vg.fillStyle = gr; vg.beginPath(); vg.arc(Q.x, Q.y, r, 0, 7); vg.fill();
     vg.font = `700 ${Math.max(14 * DPR(), r * .8)}px 'Times New Roman', serif`; vg.textAlign = 'center'; vg.textBaseline = 'middle'; vg.direction = 'ltr';
     vg.lineWidth = 3; vg.strokeStyle = a.el === 'H' ? 'rgba(255,255,255,.85)' : 'rgba(0,0,0,.4)'; vg.strokeText(a.el, Q.x, Q.y + 1); vg.fillStyle = EL[a.el].ink; vg.fillText(a.el, Q.x, Q.y + 1); vg.restore(); } }); });
   const la = UI.alpha * F, o0 = PT[0];
-  if (la > .02) lobes.forEach(l => { const cP = toCam(toCard(sc(l.u, .78)), ps), tP = toCam(toCard(sc(l.u, 1.5)), ps), c = project(cP), t = project(tP);
+  if (la > .02 && !UI.fill) lobes.forEach(l => { const cP = toCam(toCard(sc(l.u, .78)), ps), tP = toCam(toCard(sc(l.u, 1.5)), ps), c = project(cP), t = project(tP);
     it.push({ z: cP[2] - .001, f: () => { const cx = c[0] * K, cy = c[1] * K, dx = t[0] * K - o0.x, dy = t[1] * K - o0.y, L2 = Math.hypot(dx, dy), an = Math.atan2(dy, dx), wv = px(.36 * s, cP[2]), lv = Math.max(wv * 1.05, L2 * .55);
       vg.save(); vg.globalAlpha = la; vg.translate(cx, cy); vg.rotate(an); const gr = vg.createRadialGradient(0, 0, 2, 0, 0, lv); gr.addColorStop(0, 'rgba(255,170,190,.8)'); gr.addColorStop(1, 'rgba(230,90,120,.45)');
       vg.fillStyle = gr; vg.strokeStyle = 'rgba(200,40,80,.9)'; vg.lineWidth = 1.8; vg.beginPath(); vg.ellipse(0, 0, lv, wv, 0, 0, 7); vg.fill(); vg.stroke();
@@ -591,7 +619,7 @@ function loop(now) {
   for (const [id, o] of TR) { const c = CARDS[id]; if (!c || c.kind !== 'mol' || !o.ps) continue; outline(o.q, '#22c55e');
     const rec = getState('m' + id, () => newState(c.mol)), A = rec.st.A;
     const ang = renderMol(rec, o.ps, [0, 0], .62, `${c.mol.f} · ${UI.mode === 'rep' ? 'شكل التنافر : ' + A.rep[0] : 'هندسة الجزيء : ' + A.geo}`);
-    rows.push([c.mol.f, c.mol.n, A.type, A.rep[0], A.geo, ang]); }
+    rows.push([c.mol.f, c.mol.n, A.type, A.rep[0], A.geo, ang, c.mol]); }
   // atom cards : clusters
   clusters().forEach(g => {
     const b = bondCluster(g);
@@ -605,7 +633,7 @@ function loop(now) {
       const from = { c: add(inC(cp), [0, 0, .5]), l: b.ligCards.map(a => add(inC(a.o.ps), [0, 0, .5])) };
       const A = rec.st.A, nm = nameOf(b.mol);
       const ang = renderMol(rec, cp, [cen[0], cen[1]], .75, rec.form >= 1 ? `✓ ${nm.f} · ${UI.mode === 'rep' ? 'شكل التنافر : ' + A.rep[0] : 'هندسة الجزيء : ' + A.geo}` : 'تتكوّن الروابط ...', from);
-      rows.push([nm.f, nm.n + ' (من بطاقات الذرات)', A.type, A.rep[0], A.geo, ang]);
+      rows.push([molFormula(b.mol), nm.n + ' (من بطاقات الذرات)', A.type, A.rep[0], A.geo, ang, b.mol]); chCheck(molFormula(b.mol));
     } else {
       g.forEach(a => { outline(a.o.q, b && b.err ? '#f59e0b' : '#38bdf8');
         const v = EL[a.el].v, singles = v <= 4 ? v : 8 - v, rec = getState('a' + a.id, () => newState({ c: a.el, lig: [] }, singles));
@@ -614,10 +642,17 @@ function loop(now) {
     }
   });
   drawBricks(now, rows);
+  if (CH.on && CH.t) { const ok = CH.done, t = ok ? `✓ أحسنت ! ${CH.t.show} · النتيجة ${CH.ok}` : `🎯 ابنِ بالقطع : ${CH.t.show}`;
+    pill(t, view.width / 2, 30 * DPR(), ok ? '#14532d' : '#fff', ok ? '#bbf7d0' : 'rgba(18,22,30,.88)', 17, 'rtl');
+    if (ok && now - CH.doneAt > 2600) chNew(); }
   STATES.forEach((s, k) => { if (!s.used) STATES.delete(k); });
   if (smallMiss > 0) smallSeen = now;
   $('hint').textContent = now - smallSeen < 1500 ? 'قرّب الهاتف قليلا : بعض المربعات السوداء صغيرة جدا في الصورة' : TR.size ? (TR.size === 1 ? 'بطاقة واحدة' : TR.size + ' بطاقات') + ' — حرّك البطاقة لتدوير الجزيء' : 'وجّه الكاميرا نحو بطاقة … (إضاءة جيدة، و البطاقة كاملة في الصورة)';
-  const html = rows.map(r => `<div class="it"><b class="f">${r[0]}</b><span>${r[1]}</span><span class="m">${r[2]}</span><span>تنافر : ${r[3]}</span><span>هندسة : ${r[4]}</span>${r[5] !== null ? `<span class="m">α = ${r[5].toFixed(1)}°</span>` : ''}</div>`).join('');
+  const html = rows.map(r => { const mol = r[6]; let x = '';
+    if (mol) { const E = elecCount(mol); x += `<span class="cnt">إلكترونات التكافؤ : ${E.ve} · أزواج رابطة : ${E.bp} · أزواج غير رابطة : ${E.nbp} · حول الذرة المركزية : ${E.cen} إلكترونات</span>`;
+      if (UI.lewis) { const Lw = lewisSVG(mol, 34, '#e8ebf0'); x += `<div class="lw"><span>تمثيل لويس :</span><svg viewBox="0 0 ${Lw.W + 22} ${Lw.H}" width="${Lw.W + 22}" height="${Lw.H}" style="direction:ltr">${Lw.svg}</svg></div>`; }
+      if (ISO[r[0]]) x += `<span class="iso">ℹ ${ISO[r[0]]}</span>`; }
+    return `<div class="it"><b class="f">${r[0]}</b><span>${r[1]}</span><span class="m">${r[2]}</span><span>تنافر : ${r[3]}</span><span>هندسة : ${r[4]}</span>${r[5] !== null ? `<span class="m">α = ${r[5].toFixed(1)}°</span>` : ''}${x}</div>`; }).join('');
   if (html !== lastList) { $('list').innerHTML = html; lastList = html; }
   window.__ar = { found: found.map(m => m.id), tracked: [...TR.keys()], rows, ms: msD };
   if (source !== vid) { setTimeout(() => requestAnimationFrame(loop), 30); return; }
@@ -625,6 +660,11 @@ function loop(now) {
 }
 $('mRep').onclick = () => { UI.mode = 'rep'; $('mRep').classList.add('on'); $('mMol').classList.remove('on'); };
 $('mMol').onclick = () => { UI.mode = 'mol'; $('mMol').classList.add('on'); $('mRep').classList.remove('on'); };
+$('sBall').onclick = () => { UI.fill = false; $('sBall').classList.add('on'); $('sFill').classList.remove('on'); };
+$('sFill').onclick = () => { UI.fill = true; $('sFill').classList.add('on'); $('sBall').classList.remove('on'); };
+$('oFace').onchange = (e) => UI.faces = e.target.checked; $('oLew').onchange = (e) => { UI.lewis = e.target.checked; lastList = ''; };
+$('bCh').onclick = () => { if (CH.on) { CH.on = false; $('bCh').classList.remove('on'); $('bCh').textContent = '🎯 تحدٍّ'; } else { CH.ok = 0; chNew(); $('bCh').classList.add('on'); $('bCh').textContent = '🎯 إنهاء التحدي'; } };
+$('bPng').onclick = () => view.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'جزيء_بالواقع_المعزز.png'; document.body.appendChild(a); a.click(); a.remove(); });
 $('oAng').onchange = (e) => UI.ang = e.target.checked; $('oSpin').onchange = (e) => UI.spin = e.target.checked; $('oSize').oninput = (e) => UI.size = +e.target.value;
 })();
 </script></body></html>
